@@ -8,6 +8,21 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestQueryStringWithQuotedKeys(t *testing.T) {
+	for _, tc := range []struct{ query, want string }{
+		{`."`, `.["\""]`},
+		{`.users[0].a"b.name`, `.users[0]["a\"b"].name`},
+		{`.[0]."`, `.[0]["\""]`},
+		{`.users[0].name`, `.users[0].name`},
+		{`.["name"]`, `.["name"]`},
+		{`.\"a.b\"."`, `.["a.b"]["\""]`},
+		{`.users[*]."full name"`, `.users[*]."full name"`},
+	} {
+		result := EngineResult{qs: tc.query}
+		assert.Equal(t, tc.want, result.GetQueryString())
+	}
+}
+
 func TestNewEngine(t *testing.T) {
 	var assert = assert.New(t)
 

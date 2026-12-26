@@ -1,6 +1,7 @@
 package jid
 
 import (
+	"encoding/json"
 	"io"
 	"strconv"
 	"strings"
@@ -100,7 +101,26 @@ type EngineResult struct {
 }
 
 func (er *EngineResult) GetQueryString() string {
-	return er.qs
+	if !strings.Contains(er.qs, `"`) || strings.Contains(er.qs, `["`) || isJMESPathQuery(er.qs) {
+		return er.qs
+	}
+
+	var jq strings.Builder
+	jq.WriteByte('.')
+	for i, key := range NewQueryWithString(er.qs).StringGetKeywords() {
+		if strings.ContainsAny(key, `".`) {
+			quoted, _ := json.Marshal(key)
+			jq.WriteByte('[')
+			jq.Write(quoted)
+			jq.WriteByte(']')
+			continue
+		}
+		if i > 0 && !strings.HasPrefix(key, "[") {
+			jq.WriteByte('.')
+		}
+		jq.WriteString(key)
+	}
+	return jq.String()
 }
 
 func (er *EngineResult) GetContent() string {
