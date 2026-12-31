@@ -134,9 +134,6 @@ func NewSuggestion() *Suggestion {
 }
 
 func (s *Suggestion) Get(json *simplejson.Json, keyword string) []string {
-	var completion string
-	var suggestion string
-
 	if a, err := json.Array(); err == nil {
 		if len(a) > 1 {
 			kw := reIndexKeyword.FindString(keyword)
@@ -150,7 +147,12 @@ func (s *Suggestion) Get(json *simplejson.Json, keyword string) []string {
 		return []string{strings.Replace(`[0]`, keyword, "", -1), `[0]`}
 	}
 
-	candidateKeys := s.GetCandidateKeys(json, keyword)
+	return fieldSuggestion(keyword, s.GetCandidateKeys(json, keyword))
+}
+
+func fieldSuggestion(keyword string, candidateKeys []string) []string {
+	var completion string
+	var suggestion string
 
 	if keyword == "" {
 		if l := len(candidateKeys); l > 1 {
