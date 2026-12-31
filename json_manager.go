@@ -588,7 +588,7 @@ func (jm *JsonManager) getFilteredDataJMESPath(qs string, confirm bool) (*simple
 	return jm.origin, []string{"", ""}, []string{}, nil
 }
 
-// getFilteredDataLegacy is the original keyword-traversal logic, unchanged.
+// getFilteredDataLegacy navigates dot paths and bracket subscripts.
 func (jm *JsonManager) getFilteredDataLegacy(q QueryInterface, confirm bool) (*simplejson.Json, []string, []string, error) {
 	json := jm.origin
 
@@ -604,25 +604,46 @@ func (jm *JsonManager) getFilteredDataLegacy(q QueryInterface, confirm bool) (*s
 	for _, keyword := range keywords[0:idx] {
 		json, _ = getItem(json, keyword)
 	}
+	// Match the explicit subscript literally. As a regex, [""] would match
+	// any key beginning with a quote.
+	if lastKeyword == emptyKey {
+		value, _ := getItem(json, lastKeyword)
+		return jm.selectedField(value)
+	}
+	if lastKeyword != "" && strings.HasPrefix(emptyKey, lastKeyword) {
+		if _, ok := json.CheckGet(""); ok {
+			return json, []string{emptyKey[len(lastKeyword):], emptyKey}, []string{emptyKey}, nil
+		}
+	}
+
 	suggest := jm.suggestion.Get(json, lastKeyword)
 	candidateKeys := jm.suggestion.GetCandidateKeys(json, lastKeyword)
+	// The empty name sorts first. Give it a visible spelling in dot paths.
+	if lastKeyword == "" && len(candidateKeys) > 0 && candidateKeys[0] == "" {
+		candidateKeys[0] = emptyKey
+		if len(candidateKeys) == 1 {
+			suggest = []string{emptyKey, emptyKey}
+		}
+	}
 	// hash
 	if len(reOpenBracketSuffix.FindString(lastKeyword)) < 1 {
 		candidateNum := len(candidateKeys)
 		if j, exist := getItem(json, lastKeyword); exist && (confirm || candidateNum == 1) {
-			json = j
-			candidateKeys = []string{}
-			if _, err := json.Array(); err == nil {
-				suggest = jm.suggestion.Get(json, "")
-			} else {
-				suggest = []string{"", ""}
-			}
+			return jm.selectedField(j)
 		} else if candidateNum < 1 {
 			json = j
 			suggest = jm.suggestion.Get(json, "")
 		}
 	}
 	return json, suggest, candidateKeys, nil
+}
+
+func (jm *JsonManager) selectedField(value *simplejson.Json) (*simplejson.Json, []string, []string, error) {
+	suggest := []string{"", ""}
+	if _, err := value.Array(); err == nil {
+		suggest = jm.suggestion.Get(value, "")
+	}
+	return value, suggest, []string{}, nil
 }
 
 func (jm *JsonManager) GetCandidateKeys(q QueryInterface) []string {
@@ -637,6 +658,10 @@ func getItem(json *simplejson.Json, s string) (*simplejson.Json, bool) {
 
 	if s == "" {
 		return json, false
+	}
+
+	if s == emptyKey {
+		s = ""
 	}
 
 	// Query include [

@@ -417,6 +417,8 @@ func (e *Engine) confirmCandidate() {
 			} else {
 				_ = e.query.StringAdd("." + selected)
 			}
+		} else if selected == emptyKey {
+			e.completeEmptyKey()
 		} else {
 			_, _ = e.query.PopKeyword()
 			_ = e.query.StringAdd(".")
@@ -609,6 +611,16 @@ func (e *Engine) changeArrayIndex(delta int) bool {
 	return true
 }
 
+// Bracket subscripts keep the root dot but attach directly to a parent path.
+func (e *Engine) completeEmptyKey() {
+	_, rest := e.query.PopKeyword()
+	if len(rest) == 0 {
+		e.query.StringAdd(".")
+	}
+	e.query.StringAdd(emptyKey)
+	e.queryCursorIdx = e.query.Length()
+}
+
 func (e *Engine) tabAction() {
 	if e.candidatemode {
 		qs := e.query.StringGet()
@@ -622,6 +634,10 @@ func (e *Engine) tabAction() {
 		e.candidateidx = (e.candidateidx + 1) % len(e.candidates)
 		e.queryCursorIdx = e.ampFieldCursorPos(qs)
 		e.candidateScrollNeeded = true
+		return
+	}
+	if e.complete[1] == emptyKey {
+		e.completeEmptyKey()
 		return
 	}
 	// Array index increment: query ends with [N], works in all contexts.

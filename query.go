@@ -7,15 +7,18 @@ import (
 	runewidth "github.com/mattn/go-runewidth"
 )
 
+// Keep an explicit empty object key distinct from a trailing dot.
+const emptyKey = `[""]`
+
 // Hot-path regexes, compiled once at package init. validate() and
 // GetKeywords() run on every keystroke.
 var (
-	reKeywordBracket      = regexp.MustCompile(`\[[0-9]*\]?`)
+	reKeywordBracket      = regexp.MustCompile(`\[""\]|\["{1,2}$|\[[0-9]*\]?`)
 	reValNoLeadingDot     = regexp.MustCompile(`^[^.]`)
 	reValPipeExpr         = regexp.MustCompile(`\|\s*\S`)
 	reValWildcardOrFilter = regexp.MustCompile(`\[\*\]|\[\?`)
 	reValMultiDot         = regexp.MustCompile(`\.{2,}`)
-	reValBadAfterIndex    = regexp.MustCompile(`\[[0-9]*\][^\.\[| ]`)
+	reValBadAfterIndex    = regexp.MustCompile(`\[([0-9]*|"")\][^\.\[| ]`)
 	reValDoubleBracket    = regexp.MustCompile(`\[{2,}|\]{2,}`)
 	reValDotBracket       = regexp.MustCompile(`[^|]\.\[`)
 )
