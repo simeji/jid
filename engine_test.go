@@ -349,6 +349,41 @@ func TestCompleteEmptyObjectKey(t *testing.T) {
 	assert.Equal(t, []string{`"value"`}, e.getContents())
 }
 
+func TestEmptyKeyCompletionKeepsQuotedParent(t *testing.T) {
+	const data = `{"a.b":{"":"correct","sibling":"s"},"a":{"b":{"":"wrong"}}}`
+	const parent = `.\"a.b\"`
+	for _, prefix := range []string{"[", `["`, `[""`} {
+		e := getEngine(data, parent+prefix)
+		e.getContents()
+		e.setCandidateData()
+		e.tabAction()
+		assert.Equal(t, parent+`[""]`, e.query.StringGet())
+		assert.Equal(t, e.query.Length(), e.queryCursorIdx)
+		assert.Equal(t, []string{`"correct"`}, e.getContents())
+	}
+}
+
+func TestEmptyKeyCandidateIsUnambiguous(t *testing.T) {
+	e := getEngine(`{"":"empty","[\"\"]":"literal","other":"sibling"}`, ".")
+	e.getContents()
+	assert.Equal(t, []string{`[""]`, "other"}, e.candidates)
+	e.candidateidx = 1
+	e.confirmCandidate()
+	assert.Equal(t, ".other", e.query.StringGet())
+	assert.Equal(t, []string{`"sibling"`}, e.getContents())
+
+	e = getEngine(`{"[\"\"]":"literal"}`, ".")
+	e.getContents()
+	assert.Empty(t, e.candidates)
+	e.tabAction()
+	assert.Equal(t, ".", e.query.StringGet())
+
+	e = getEngine(`{"[\"\"]":"literal","other":"sibling"}`, ".")
+	e.getContents()
+	e.tabAction()
+	assert.Equal(t, ".other", e.query.StringGet())
+}
+
 func TestEscAction(t *testing.T) {
 	var assert = assert.New(t)
 	e := getEngine(`{"name":"go","NameTest":[1,2,3]}`, "")

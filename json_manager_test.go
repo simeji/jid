@@ -455,6 +455,31 @@ func TestGetCurrentKeys(t *testing.T) {
 	assert.Equal([]string{}, keys)
 }
 
+func TestEmptyKeyJMESPath(t *testing.T) {
+	const data = `{"":[1,2,3],"items":[{"":"abc"},{"":"xyz"}],"obj":{"":{"":4}},"[\"\"]":5}`
+	jm, err := NewJsonManager(bytes.NewBufferString(data))
+	assert.NoError(t, err)
+	for _, tc := range []struct{ query, want string }{
+		{`.[""] | length(@)`, "3"},
+		{`.[""] | len`, "[1,2,3]"},
+		{`.items[0][""] | length(@)`, "3"},
+		{`.items[*][""]`, `["abc","xyz"]`},
+		{`.items[*].[""]`, `[["abc"],["xyz"]]`},
+		{`.obj[""][""] | @`, "4"},
+		{`.[""] | length('[""]')`, "4"},
+		{". | length(`[\"\"]`)", "1"},
+		{`."[\"\"]" | @`, "5"},
+	} {
+		q := NewQueryWithString(tc.query)
+		result, _, _, err := jm.GetFilteredData(q, false)
+		assert.NoError(t, err, tc.query)
+		got, err := result.Encode()
+		assert.NoError(t, err)
+		assert.JSONEq(t, tc.want, string(got), tc.query)
+		assert.Equal(t, tc.query, q.StringGet())
+	}
+}
+
 func TestGetFilteredDataJMESPath(t *testing.T) {
 	var assert = assert.New(t)
 

@@ -418,7 +418,7 @@ func (e *Engine) confirmCandidate() {
 				_ = e.query.StringAdd("." + selected)
 			}
 		} else if selected == emptyKey {
-			e.completeEmptyKey()
+			e.completeEmptyKey(emptyKey)
 		} else {
 			_, _ = e.query.PopKeyword()
 			_ = e.query.StringAdd(".")
@@ -612,12 +612,11 @@ func (e *Engine) changeArrayIndex(delta int) bool {
 }
 
 // Bracket subscripts keep the root dot but attach directly to a parent path.
-func (e *Engine) completeEmptyKey() {
-	_, rest := e.query.PopKeyword()
-	if len(rest) == 0 {
-		e.query.StringAdd(".")
+func (e *Engine) completeEmptyKey(suffix string) {
+	if e.query.Length() > 1 && strings.HasSuffix(e.query.StringGet(), ".") {
+		e.query.Delete(-1)
 	}
-	e.query.StringAdd(emptyKey)
+	e.query.StringAdd(suffix)
 	e.queryCursorIdx = e.query.Length()
 }
 
@@ -636,12 +635,12 @@ func (e *Engine) tabAction() {
 		e.candidateScrollNeeded = true
 		return
 	}
-	if e.complete[1] == emptyKey {
-		e.completeEmptyKey()
-		return
-	}
 	// Array index increment: query ends with [N], works in all contexts.
 	if e.changeArrayIndex(1) {
+		return
+	}
+	if e.complete[1] == emptyKey {
+		e.completeEmptyKey(e.complete[0])
 		return
 	}
 	// Query ends with "[*": close the wildcard projection.
